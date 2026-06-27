@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Horario - Bronquitis</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 20px auto; padding: 15px; background-color: #f4f7f6; color: #333; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; text-align: center; }
+        h1 { margin-top: 0; color: #2c3e50; font-size: 1.8rem;}
+        #reloj { font-size: 1.2rem; font-weight: bold; color: #007bff; margin-bottom: 15px; }
+        select { width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 2px solid #ddd; margin-bottom: 20px; }
+        .med-list { text-align: left; background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 15px;}
+        .med-item { margin: 8px 0; font-size: 1.1rem; }
+        .alerta { color: #d9534f; font-weight: bold; }
+        .timer-box { background: #e8f4f8; border: 2px dashed #00b4d8; padding: 15px; border-radius: 8px; margin-top: 20px; display: none;}
+        .timer-display { font-size: 2.5rem; font-weight: bold; color: #0077b6; margin: 10px 0; }
+        button { background: #007bff; color: white; border: none; padding: 12px 20px; font-size: 1rem; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold;}
+        button:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>🏥 Control de Bronquitis</h1>
+        <div id="reloj">Cargando hora de Chile...</div>
+        
+        <label for="hora-selector"><strong>Revisar indicaciones para las:</strong></label>
+        <select id="hora-selector" onchange="mostrarIndicaciones()">
+            <option value="06:00">06:00 AM</option>
+            <option value="08:00">08:00 AM (Desayuno)</option>
+            <option value="12:00">12:00 PM (Mediodía)</option>
+            <option value="16:00">16:00 PM (04:00 PM)</option>
+            <option value="18:00">18:00 PM (06:00 PM)</option>
+            <option value="20:00">20:00 PM (Cena)</option>
+            <option value="24:00">24:00 PM (Medianoche)</option>
+        </select>
+
+        <div id="indicaciones-box" class="med-list"></div>
+
+        <div id="cronometro-box" class="timer-box">
+            <strong>⏱️ Cronómetro de Salbutamol</strong>
+            <p style="font-size: 0.9rem; margin: 5px 0;">Haz el 1er puff, presiona el botón y espera a que llegue a cero para el 2do puff.</p>
+            <div class="timer-display" id="tiempo">60</div>
+            <button id="btn-timer" onclick="iniciarCronometro()">Iniciar 1 minuto de espera</button>
+        </div>
+    </div>
+
+    <script>
+        // Fechas claves en Chile
+        const finFuerte = new Date('2026-06-29T23:59:59'); // Lunes termina Pred y Diclo
+        const finAlergia = new Date('2026-07-01T08:01:00'); // Miércoles 8am termina Clorfenamina
+        const finTodo = new Date('2026-07-03T18:01:00'); // Viernes 6pm termina Salbutamol
+
+        function actualizarReloj() {
+            const ahora = new Date();
+            const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            document.getElementById('reloj').innerText = ahora.toLocaleDateString('es-CL', opciones);
+        }
+        setInterval(actualizarReloj, 1000);
+        actualizarReloj();
+
+        function mostrarIndicaciones() {
+            const hora = document.getElementById('hora-selector').value;
+            const caja = document.getElementById('indicaciones-box');
+            const cajaTimer = document.getElementById('cronometro-box');
+            const ahora = new Date();
+
+            let meds = [];
+            let usarTimer = false;
+
+            if (ahora > finTodo) {
+                caja.innerHTML = "<span class='alerta'>🎉 ¡TRATAMIENTO TERMINADO! Ya estás de alta médica.</span>";
+                cajaTimer.style.display = 'none';
+                return;
+            }
+
+            // Lógica de qué toca según la hora
+            if (["06:00", "12:00", "18:00", "24:00"].includes(hora)) {
+                if (ahora <= finTodo) {
+                    meds.push("💨 <strong>Salbutamol:</strong> 2 puffs");
+                    usarTimer = true;
+                }
+            }
+
+            if (["08:00", "20:00"].includes(hora)) {
+                if (ahora <= finFuerte) {
+                    meds.push("💊 <strong>Prednisona (20mg):</strong> 1 comprimido (con comida)");
+                } else {
+                    meds.push("❌ <em>Prednisona suspendida (Tratamiento finalizado)</em>");
+                }
+            }
+
+            if (["08:00", "16:00", "24:00"].includes(hora)) {
+                if (ahora <= finFuerte) {
+                    meds.push("🟢 <strong>Diclofenaco (50mg):</strong> 1 comprimido");
+                } else {
+                    meds.push("❌ <em>Diclofenaco suspendido (Tratamiento finalizado)</em>");
+                }
+
+                if (ahora <= finAlergia) {
+                    meds.push("🟡 <strong>Clorfenamina (4mg):</strong> 1 comprimido");
+                    meds.push("🥄 <strong>Jarabe Bromhexina:</strong> 10 ml (si lo tienes)");
+                } else {
+                    meds.push("❌ <em>Clorfenamina y Jarabe terminados</em>");
+                }
+            }
+
+            // Excepción Viernes 26 PM
+            if (ahora.getDate() === 26 && ahora.getMonth() === 5) { // Mes 5 es Junio en Javascript
+                caja.innerHTML = "<span class='alerta'>⚠️ RECORDATORIO DE HOY: No tomes pastillas de Diclofenaco ni Prednisona esta noche porque te las inyectaron hoy en la urgencia.</span><br><br>" + meds.join("<hr style='border:0; border-top:1px solid #ccc;'>");
+            } else {
+                caja.innerHTML = meds.join("<hr style='border:0; border-top:1px solid #ccc;'>");
+            }
+
+            cajaTimer.style.display = usarTimer ? 'block' : 'none';
+        }
+
+        let intervalo;
+        function iniciarCronometro() {
+            let tiempo = 60;
+            const display = document.getElementById('tiempo');
+            const btn = document.getElementById('btn-timer');
+            btn.disabled = true;
+            
+            clearInterval(intervalo);
+            intervalo = setInterval(() => {
+                tiempo--;
+                display.innerText = tiempo;
+                if (tiempo <= 0) {
+                    clearInterval(intervalo);
+                    display.innerText = "¡LISTO!";
+                    btn.innerText = "¡Ya puedes darte el 2do puff!";
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.innerText = "Iniciar 1 minuto de espera";
+                        display.innerText = "60";
+                    }, 4000);
+                }
+            }, 1000);
+        }
+
+        mostrarIndicaciones();
+    </script>
+</body>
+</html>
